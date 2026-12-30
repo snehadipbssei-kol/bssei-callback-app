@@ -15,6 +15,7 @@
       --border: #e5e7eb;
       --success: #059669;
       --warning: #d97706;
+      --danger: #dc2626;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
@@ -149,9 +150,41 @@
       border-left: 4px solid var(--warning);
     }
     .card.done { border-left-color: var(--success); }
+
+    /* Red Card (Not Assigned) */
+    .card.card-red {
+      background: #fee2e2;
+      border-left-color: #dc2626;
+    }
+    .card.card-red.done {
+      border-left-color: var(--success);
+    }
+
+    /* Yellow Card (Support / Admission / Payment Issue) */
+    .card.card-yellow {
+      background: #fef9c3;
+      border-left-color: #eab308;
+    }
+    .card.card-yellow.done {
+      border-left-color: var(--success);
+    }
+
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
     .phone { font-size: 18px; font-weight: 700; color: var(--text); }
-    .row-tag { font-size: 11px; background: #f3f4f6; color: var(--muted); padding: 3px 7px; border-radius: 6px; }
+    .row-tag { font-size: 11px; background: rgba(255,255,255,0.75); color: #374151; padding: 3px 7px; border-radius: 6px; font-weight: 600; }
+    .group-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      background: #e5e7eb;
+      color: #374151;
+    }
+    .card.card-red .group-badge { background: #dc2626; color: #fff; }
+    .card.card-yellow .group-badge { background: #ca8a04; color: #fff; }
+
     .meta { font-size: 13px; color: #4b5563; margin-bottom: 4px; }
     .meta b { color: #111827; }
     .card-actions { display: flex; gap: 8px; margin-top: 10px; }
@@ -243,7 +276,7 @@
     </div>
 
     <div class="search-box">
-      <input type="text" id="searchInput" placeholder="Search phone number..." oninput="renderList()" />
+      <input type="text" id="searchInput" placeholder="Search phone, status, or group..." oninput="renderList()" />
     </div>
 
     <div id="listContainer" class="list"></div>
@@ -397,7 +430,11 @@
 
       const filtered = allRows.filter(r => {
         const matchesTab = currentFilter === "pending" ? !r._is_attended : r._is_attended;
-        const matchesSearch = !q || (r._phone || "").toLowerCase().includes(q) || (r._status || "").toLowerCase().includes(q);
+        const matchesSearch =
+          !q ||
+          (r._phone || "").toLowerCase().includes(q) ||
+          (r._status || "").toLowerCase().includes(q) ||
+          (r._call_group || "").toLowerCase().includes(q);
         return matchesTab && matchesSearch;
       });
 
@@ -406,20 +443,25 @@
         return;
       }
 
-      container.innerHTML = filtered.slice(0, 150).map(r => `
-        <div class="card ${r._is_attended ? 'done' : ''}">
+      container.innerHTML = filtered.slice(0, 150).map(r => {
+        const colorClass = r._card_color === "red"
+          ? "card-red"
+          : (r._card_color === "yellow" ? "card-yellow" : "");
+        return `
+        <div class="card ${colorClass} ${r._is_attended ? 'done' : ''}">
           <div class="card-top">
             <div class="phone">${r._phone}</div>
             <div class="row-tag">Row ${r._row}</div>
           </div>
+          ${r._call_group ? `<div class="group-badge">${r._call_group}</div>` : ''}
           ${r._status ? `<div class="meta"><b>Status:</b> ${r._status}</div>` : ''}
           ${r._agent ? `<div class="meta"><b>Agent:</b> ${r._agent}</div>` : ''}
           <div class="card-actions">
             <a class="btn-call" href="tel:${r._phone}">📞 Call</a>
             <button class="btn-update" onclick='openModal(${JSON.stringify(r).replace(/'/g, "&#39;")})'>✏️ Update</button>
           </div>
-        </div>
-      `).join("");
+        </div>`;
+      }).join("");
     }
 
     function openModal(row) {
