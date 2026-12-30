@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BSSEI Callback App</title>
+  <style>
+    :root {
+      --primary: #1a56db;
+      --primary-dark: #1e429f;
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --success: #059669;
+      --warning: #d97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+
+    /* Login Screen */
+    #loginScreen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      background: var(--card);
+      width: 100%;
+      max-width: 380px;
+      padding: 28px 24px;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+    }
+    .login-card h1 { font-size: 22px; color: var(--primary); margin-bottom: 4px; text-align: center; }
+    .login-card p { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 20px; }
+    .input-group { margin-bottom: 14px; }
+    .input-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #374151; }
+    .input-group input, .input-group select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      background: #fff;
+    }
+    .input-group input:focus, .input-group select:focus { border-color: var(--primary); }
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: #fff; }
+    .error-msg { color: #dc2626; font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
+
+    /* Main App */
+    #appScreen { display: none; }
+    .topbar {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .topbar-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .topbar h2 { font-size: 17px; font-weight: 700; }
+    .user-badge { font-size: 12px; opacity: 0.9; }
+    .logout-btn {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .controls { display: flex; gap: 8px; }
+    .controls select {
+      flex: 1;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      background: #fff;
+      color: var(--text);
+    }
+    .refresh-btn {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      border: none;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* Filter Tabs */
+    .tabs {
+      display: flex;
+      background: #fff;
+      padding: 8px 12px;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 9px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #f3f4f6;
+      color: var(--muted);
+    }
+    .tab-btn.active { background: #dbeafe; color: var(--primary); }
+
+    /* Search */
+    .search-box { padding: 10px 12px 2px; }
+    .search-box input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      background: #fff;
+    }
+
+    /* Cards */
+    .list { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      border-left: 4px solid var(--warning);
+    }
+    .card.done { border-left-color: var(--success); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .phone { font-size: 18px; font-weight: 700; color: var(--text); }
+    .row-tag { font-size: 11px; background: #f3f4f6; color: var(--muted); padding: 3px 7px; border-radius: 6px; }
+    .meta { font-size: 13px; color: #4b5563; margin-bottom: 4px; }
+    .meta b { color: #111827; }
+    .card-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .btn-call {
+      flex: 1;
+      background: var(--success);
+      color: #fff;
+      text-decoration: none;
+      text-align: center;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn-update {
+      flex: 1;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* Status States */
+    .center-msg { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
+    .spinner {
+      width: 28px; height: 28px; border: 3px solid #e5e7eb; border-top-color: var(--primary);
+      border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      display: none; align-items: flex-end; justify-content: center; z-index: 50;
+    }
+    .modal {
+      background: #fff; width: 100%; max-width: 480px;
+      border-radius: 18px 18px 0 0; padding: 20px 18px 26px;
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal h3 { font-size: 17px; margin-bottom: 4px; }
+    .modal .sub { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+    .btn-cancel { background: #e5e7eb; color: #111827; }
+  </style>
+</head>
+<body>
+
+  <!-- Login Screen -->
+  <div id="loginScreen">
+    <div class="login-card">
+      <h1>BSSEI Callback</h1>
+      <p>Agent Login</p>
+      <div class="input-group">
+        <label>User ID</label>
+        <input type="text" id="loginUser" placeholder="Enter your User ID" autocomplete="username" />
+      </div>
+      <div class="input-group">
+        <label>Password</label>
+        <input type="password" id="loginPass" placeholder="Enter your Password" autocomplete="current-password" />
+      </div>
+      <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">Login</button>
+      <div class="error-msg" id="loginErr"></div>
+    </div>
+  </div>
+
+  <!-- Main App Screen -->
+  <div id="appScreen">
+    <div class="topbar">
+      <div class="topbar-row">
+        <div>
+          <h2>BSSEI Callback</h2>
+          <div class="user-badge" id="userBadge">Agent</div>
+        </div>
+        <button class="logout-btn" onclick="doLogout()">Logout</button>
+      </div>
+      <div class="controls">
+        <select id="sheetSelect" onchange="loadSheetData()"></select>
+        <button class="refresh-btn" onclick="loadSheetData()">↻</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabPending" onclick="setFilter('pending')">Pending (<span id="countPending">0</span>)</button>
+      <button class="tab-btn" id="tabDone" onclick="setFilter('done')">Completed (<span id="countDone">0</span>)</button>
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Search phone number..." oninput="renderList()" />
+    </div>
+
+    <div id="listContainer" class="list"></div>
+  </div>
+
+  <!-- Update Modal -->
+  <div class="modal-backdrop" id="updateModal">
+    <div class="modal">
+      <h3>Update Call Status</h3>
+      <div class="sub" id="modalSub">Phone: -</div>
+
+      <div class="input-group">
+        <label id="cat1Label">Category 1 / Status</label>
+        <input type="text" id="mCat1" placeholder="e.g. Connected / Interested / RNR" />
+      </div>
+
+      <div id="mcrExtraFields">
+        <div class="input-group">
+          <label>Category 2</label>
+          <input type="text" id="mCat2" placeholder="Optional" />
+        </div>
+        <div class="input-group">
+          <label>Category 3</label>
+          <input type="text" id="mCat3" placeholder="Optional" />
+        </div>
+        <div class="input-group">
+          <label>Updated Status (Col P)</label>
+          <input type="text" id="mStatus" placeholder="e.g. Follow Up / Enrolled / Not Interested" />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-cancel" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-success" id="saveBtn" onclick="saveUpdate()">Save</button>
+      </div>
+      <div class="error-msg" id="modalErr"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "https://bssei-callback-backend.onrender.com";
+    let session = JSON.parse(localStorage.getItem("bssei_session") || "null");
+    let allRows = [];
+    let currentFilter = "pending";
+    let activeRow = null;
+
+    if (session && session.user_id) {
+      initApp();
+    }
+
+    async function doLogin() {
+      const user_id = document.getElementById("loginUser").value.trim();
+      const password = document.getElementById("loginPass").value.trim();
+      const errEl = document.getElementById("loginErr");
+      const btn = document.getElementById("loginBtn");
+
+      if (!user_id || !password) {
+        errEl.textContent = "User ID and Password required.";
+        return;
+      }
+
+      errEl.textContent = "";
+      btn.textContent = "Connecting... (wait up to 40s)";
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`${API_BASE}/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Login failed");
+
+        session = data;
+        localStorage.setItem("bssei_session", JSON.stringify(session));
+        initApp();
+      } catch (e) {
+        errEl.textContent = e.message;
+      } finally {
+        btn.textContent = "Login";
+        btn.disabled = false;
+      }
+    }
+
+    function doLogout() {
+      localStorage.removeItem("bssei_session");
+      session = null;
+      document.getElementById("appScreen").style.display = "none";
+      document.getElementById("loginScreen").style.display = "flex";
+    }
+
+    function initApp() {
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("appScreen").style.display = "block";
+      document.getElementById("userBadge").textContent = `${session.user_name || session.user_id} (${session.role || "Agent"})`;
+
+      const sel = document.getElementById("sheetSelect");
+      sel.innerHTML = "";
+      (session.allowed_tabs || []).forEach(tab => {
+        const opt = document.createElement("option");
+        opt.value = tab;
+        opt.textContent = tab;
+        if (tab === session.default_tab) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      if (sel.value) {
+        loadSheetData();
+      } else {
+        document.getElementById("listContainer").innerHTML = `<div class="center-msg">No sheets assigned to your account.</div>`;
+      }
+    }
+
+    async function loadSheetData() {
+      const sheet = document.getElementById("sheetSelect").value;
+      const container = document.getElementById("listContainer");
+      if (!sheet) return;
+
+      container.innerHTML = `<div class="center-msg"><div class="spinner"></div>Loading ${sheet}...</div>`;
+      try {
+        const res = await fetch(`${API_BASE}/data/${encodeURIComponent(sheet)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to load data");
+
+        allRows = data.rows || [];
+        updateCounts();
+        renderList();
+      } catch (e) {
+        container.innerHTML = `<div class="center-msg" style="color:#dc2626;">Error: ${e.message}</div>`;
+      }
+    }
+
+    function updateCounts() {
+      const pending = allRows.filter(r => !r._is_attended).length;
+      const done = allRows.filter(r => r._is_attended).length;
+      document.getElementById("countPending").textContent = pending;
+      document.getElementById("countDone").textContent = done;
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      document.getElementById("tabPending").classList.toggle("active", f === "pending");
+      document.getElementById("tabDone").classList.toggle("active", f === "done");
+      renderList();
+    }
+
+    function renderList() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const container = document.getElementById("listContainer");
+
+      const filtered = allRows.filter(r => {
+        const matchesTab = currentFilter === "pending" ? !r._is_attended : r._is_attended;
+        const matchesSearch = !q || (r._phone || "").toLowerCase().includes(q) || (r._status || "").toLowerCase().includes(q);
+        return matchesTab && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="center-msg">No ${currentFilter} calls found.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.slice(0, 150).map(r => `
+        <div class="card ${r._is_attended ? 'done' : ''}">
+          <div class="card-top">
+            <div class="phone">${r._phone}</div>
+            <div class="row-tag">Row ${r._row}</div>
+          </div>
+          ${r._status ? `<div class="meta"><b>Status:</b> ${r._status}</div>` : ''}
+          ${r._agent ? `<div class="meta"><b>Agent:</b> ${r._agent}</div>` : ''}
+          <div class="card-actions">
+            <a class="btn-call" href="tel:${r._phone}">📞 Call</a>
+            <button class="btn-update" onclick='openModal(${JSON.stringify(r).replace(/'/g, "&#39;")})'>✏️ Update</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openModal(row) {
+      activeRow = row;
+      const sheet = document.getElementById("sheetSelect").value;
+      const isMCR = sheet.toUpperCase().startsWith("MCR") && sheet.trim().toLowerCase() !== "mcr master";
+
+      document.getElementById("modalSub").textContent = `${sheet} • Row ${row._row} • ${row._phone}`;
+      document.getElementById("mCat1").value = row._status || "";
+      document.getElementById("mCat2").value = "";
+      document.getElementById("mCat3").value = "";
+      document.getElementById("mStatus").value = "";
+      document.getElementById("modalErr").textContent = "";
+      document.getElementById("mcrExtraFields").style.display = isMCR ? "block" : "none";
+      document.getElementById("cat1Label").textContent = isMCR ? "Category 1 (Col M)" : "Status (Col F / D)";
+      document.getElementById("updateModal").style.display = "flex";
+    }
+
+    function closeModal() {
+      document.getElementById("updateModal").style.display = "none";
+      activeRow = null;
+    }
+
+    async function saveUpdate() {
+      if (!activeRow) return;
+      const sheet_name = document.getElementById("sheetSelect").value;
+      const btn = document.getElementById("saveBtn");
+      const errEl = document.getElementById("modalErr");
+
+      const payload = {
+        sheet_name,
+        row_number: activeRow._row,
+        agent_name: session.user_name || session.user_id,
+        cat1: document.getElementById("mCat1").value.trim(),
+        cat2: document.getElementById("mCat2").value.trim(),
+        cat3: document.getElementById("mCat3").value.trim(),
+        updated_status: document.getElementById("mStatus").value.trim()
+      };
+
+      btn.textContent = "Saving...";
+      btn.disabled = true;
+      errEl.textContent = "";
+
+      try {
+        const res = await fetch(`${API_BASE}/update-call`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Save failed");
+
+        activeRow._is_attended = true;
+        activeRow._agent = payload.agent_name;
+        if (payload.cat1) activeRow._status = payload.cat1;
+
+        updateCounts();
+        renderList();
+        closeModal();
+      } catch (e) {
+        errEl.textContent = e.message;
+      } finally {
+        btn.textContent = "Save";
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
