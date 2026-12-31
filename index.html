@@ -76,18 +76,21 @@
       z-index: 20;
       box-shadow: 0 2px 8px rgba(0,0,0,0.12);
     }
-    .topbar-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .topbar-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
     .topbar h2 { font-size: 17px; font-weight: 700; }
     .user-badge { font-size: 12px; opacity: 0.9; }
-    .logout-btn {
+    .topbar-actions { display: flex; gap: 6px; }
+    .logout-btn, .access-btn {
       background: rgba(255,255,255,0.2);
       color: #fff;
       border: none;
-      padding: 6px 12px;
+      padding: 6px 11px;
       border-radius: 8px;
       font-size: 12px;
       font-weight: 600;
+      cursor: pointer;
     }
+    .access-btn { background: rgba(255,255,255,0.28); display: none; }
     .controls { display: flex; gap: 8px; }
     .controls select {
       flex: 1;
@@ -107,6 +110,7 @@
       border-radius: 8px;
       font-size: 14px;
       font-weight: 600;
+      cursor: pointer;
     }
 
     /* Filter Tabs */
@@ -156,18 +160,14 @@
       background: #fee2e2;
       border-left-color: #dc2626;
     }
-    .card.card-red.done {
-      border-left-color: var(--success);
-    }
+    .card.card-red.done { border-left-color: var(--success); }
 
-    /* Yellow Card (Support / Admission / Payment Issue) */
+    /* Yellow Card (Support / Admission / Payment issue) */
     .card.card-yellow {
       background: #fef9c3;
       border-left-color: #eab308;
     }
-    .card.card-yellow.done {
-      border-left-color: var(--success);
-    }
+    .card.card-yellow.done { border-left-color: var(--success); }
 
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
     .phone { font-size: 18px; font-weight: 700; color: var(--text); }
@@ -232,6 +232,59 @@
     .modal .sub { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
     .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
     .btn-cancel { background: #e5e7eb; color: #111827; }
+
+    /* Admin Access Control List */
+    .user-access-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #f9fafb;
+    }
+    .user-access-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .user-access-name { font-size: 14px; font-weight: 700; color: var(--text); }
+    .user-access-role { font-size: 11px; color: var(--muted); }
+    .group-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .group-check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .btn-save-access {
+      width: 100%;
+      padding: 8px;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .access-status {
+      font-size: 12px;
+      margin-top: 6px;
+      text-align: center;
+      color: var(--success);
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -262,7 +315,10 @@
           <h2>BSSEI Callback</h2>
           <div class="user-badge" id="userBadge">Agent</div>
         </div>
-        <button class="logout-btn" onclick="doLogout()">Logout</button>
+        <div class="topbar-actions">
+          <button class="access-btn" id="accessBtn" onclick="openAccessModal()">⚙️ Access</button>
+          <button class="logout-btn" onclick="doLogout()">Logout</button>
+        </div>
       </div>
       <div class="controls">
         <select id="sheetSelect" onchange="loadSheetData()"></select>
@@ -282,7 +338,7 @@
     <div id="listContainer" class="list"></div>
   </div>
 
-  <!-- Update Modal -->
+  <!-- Update Call Modal -->
   <div class="modal-backdrop" id="updateModal">
     <div class="modal">
       <h3>Update Call Status</h3>
@@ -316,8 +372,21 @@
     </div>
   </div>
 
+  <!-- Admin Access Control Modal -->
+  <div class="modal-backdrop" id="accessModal">
+    <div class="modal">
+      <h3>Manage Call Group Access</h3>
+      <div class="sub">Select allowed MCR Call Groups per agent</div>
+      <div id="accessList"></div>
+      <div class="modal-actions">
+        <button class="btn btn-cancel" onclick="closeAccessModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const API_BASE = "https://bssei-callback-backend.onrender.com";
+    const GROUP_OPTIONS = ["ALL", "Not Assigned", "Support", "Admission", "Payment issue"];
     let session = JSON.parse(localStorage.getItem("bssei_session") || "null");
     let allRows = [];
     let currentFilter = "pending";
@@ -374,6 +443,9 @@
       document.getElementById("appScreen").style.display = "block";
       document.getElementById("userBadge").textContent = `${session.user_name || session.user_id} (${session.role || "Agent"})`;
 
+      const isAdmin = String(session.role || "").trim().toLowerCase() === "admin";
+      document.getElementById("accessBtn").style.display = isAdmin ? "inline-block" : "none";
+
       const sel = document.getElementById("sheetSelect");
       sel.innerHTML = "";
       (session.allowed_tabs || []).forEach(tab => {
@@ -398,7 +470,8 @@
 
       container.innerHTML = `<div class="center-msg"><div class="spinner"></div>Loading ${sheet}...</div>`;
       try {
-        const res = await fetch(`${API_BASE}/data/${encodeURIComponent(sheet)}`);
+        const uid = encodeURIComponent(session.user_id || "");
+        const res = await fetch(`${API_BASE}/data/${encodeURIComponent(sheet)}?user_id=${uid}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Failed to load data");
 
@@ -527,6 +600,105 @@
         btn.textContent = "Save";
         btn.disabled = false;
       }
+    }
+
+    // ==========================================
+    // ADMIN ACCESS CONTROL
+    // ==========================================
+    async function openAccessModal() {
+      const modal = document.getElementById("accessModal");
+      const list = document.getElementById("accessList");
+      modal.style.display = "flex";
+      list.innerHTML = `<div class="center-msg"><div class="spinner"></div>Loading users...</div>`;
+
+      try {
+        const res = await fetch(`${API_BASE}/users?admin_id=${encodeURIComponent(session.user_id)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to load users");
+
+        const users = data.users || [];
+        if (users.length === 0) {
+          list.innerHTML = `<div class="center-msg">No users found.</div>`;
+          return;
+        }
+
+        list.innerHTML = users.map(u => {
+          const currentGroups = (u.allowed_groups || "")
+            .split(",")
+            .map(g => g.trim().toLowerCase())
+            .filter(Boolean);
+          const safeId = u.user_id.replace(/[^a-zA-Z0-9_-]/g, "_");
+
+          const checksHtml = GROUP_OPTIONS.map(opt => {
+            const checked = currentGroups.includes(opt.toLowerCase()) ? "checked" : "";
+            return `
+              <label class="group-check-label">
+                <input type="checkbox" name="grp_${safeId}" value="${opt}" ${checked} onchange="handleGroupCheck(this, '${safeId}')" />
+                ${opt}
+              </label>`;
+          }).join("");
+
+          return `
+            <div class="user-access-card">
+              <div class="user-access-head">
+                <span class="user-access-name">${u.user_id}</span>
+                <span class="user-access-role">${u.role || "User"} • ${u.status || ""}</span>
+              </div>
+              <div class="group-checks">${checksHtml}</div>
+              <button class="btn-save-access" onclick="saveUserAccess('${u.user_id}', '${safeId}', this)">Save Access</button>
+              <div class="access-status" id="accStatus_${safeId}"></div>
+            </div>`;
+        }).join("");
+      } catch (e) {
+        list.innerHTML = `<div class="center-msg" style="color:#dc2626;">Error: ${e.message}</div>`;
+      }
+    }
+
+    function handleGroupCheck(el, safeId) {
+      const boxes = document.querySelectorAll(`input[name="grp_${safeId}"]`);
+      if (el.value === "ALL" && el.checked) {
+        boxes.forEach(b => { if (b.value !== "ALL") b.checked = false; });
+      } else if (el.value !== "ALL" && el.checked) {
+        boxes.forEach(b => { if (b.value === "ALL") b.checked = false; });
+      }
+    }
+
+    async function saveUserAccess(targetUserId, safeId, btn) {
+      const boxes = document.querySelectorAll(`input[name="grp_${safeId}"]:checked`);
+      const selected = Array.from(boxes).map(b => b.value);
+      const allowed_groups = selected.join(", ");
+      const statusEl = document.getElementById(`accStatus_${safeId}`);
+
+      btn.textContent = "Saving...";
+      btn.disabled = true;
+      statusEl.textContent = "";
+      statusEl.style.color = "#059669";
+
+      try {
+        const res = await fetch(`${API_BASE}/update-access`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            admin_id: session.user_id,
+            target_user_id: targetUserId,
+            allowed_groups
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to update");
+
+        statusEl.textContent = `Saved: ${allowed_groups || "No Access"}`;
+      } catch (e) {
+        statusEl.style.color = "#dc2626";
+        statusEl.textContent = `Error: ${e.message}`;
+      } finally {
+        btn.textContent = "Save Access";
+        btn.disabled = false;
+      }
+    }
+
+    function closeAccessModal() {
+      document.getElementById("accessModal").style.display = "none";
     }
   </script>
 </body>
