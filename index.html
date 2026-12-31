@@ -729,13 +729,22 @@
           ${r._status ? `<div class="meta"><b>Status:</b> ${r._status}</div>` : ''}
           ${r._agent ? `<div class="meta"><b>Agent:</b> ${r._agent}</div>` : ''}
           <div class="card-actions">
-            <a class="btn-call" href="tel:${r._phone}">📞 Call</a>
+            <a class="btn-call" href="tel:${r._phone}" onclick='autoStartCall(${safeJson})'>📞 Call</a>
             <a class="btn-wa" href="${getWhatsAppUrl(r._phone)}" target="_blank" rel="noopener">💬 WA</a>
             <button class="btn-update" onclick='openModal(${safeJson})'>✏️ Update</button>
             ${isAdmin ? `<button class="btn-notify" onclick='openNotifyModal(${safeJson})'>🔔</button>` : ''}
           </div>
         </div>`;
       }).join("");
+    }
+
+    function autoStartCall(row) {
+      openModal(row);
+      const sheet = document.getElementById("sheetSelect").value;
+      const isMCR = sheet.toUpperCase().startsWith("MCR") && sheet.trim().toLowerCase() !== "mcr master";
+      if (isMCR) {
+        startAppCallTimer();
+      }
     }
 
     function openModal(row) {
