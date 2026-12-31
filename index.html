@@ -62,6 +62,7 @@
       cursor: pointer;
       transition: 0.15s;
     }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:active { background: var(--primary-dark); }
     .btn-success { background: var(--success); color: #fff; }
@@ -416,6 +417,15 @@
         </div>
       </div>
 
+      <!-- Live Call Timer Box -->
+      <div id="callTimerBox" style="background:#f3f4f6; padding:12px; border-radius:10px; text-align:center; margin-bottom:12px;">
+        <div id="liveTimerDisplay" style="font-size:24px; font-weight:800; color:#111827; margin-bottom:8px;">00:00:00</div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-success" id="btnStartCall" onclick="startAppCallTimer()">▶ Start Call</button>
+          <button type="button" class="btn" id="btnEndCall" onclick="endAppCallTimer()" disabled style="background:#dc2626; color:#fff;">■ End Call</button>
+        </div>
+      </div>
+
       <div class="modal-actions">
         <button class="btn btn-cancel" onclick="closeModal()">Cancel</button>
         <button class="btn btn-success" id="saveBtn" onclick="saveUpdate()">Save</button>
@@ -498,6 +508,70 @@
     let pendingNotifs = [];
     let notifTimer = null;
 
+    // Call Timer Variables
+    let callTimerInterval = null;
+    let callStartObj = null;
+    let callEndObj = null;
+    let callDurationStr = "";
+
+    function formatSheetTime(d) {
+      if (!d) return "";
+      const pad = n => String(n).padStart(2, "0");
+      return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function resetAppCallTimer() {
+      if (callTimerInterval) clearInterval(callTimerInterval);
+      callTimerInterval = null;
+      callStartObj = null;
+      callEndObj = null;
+      callDurationStr = "";
+      document.getElementById("liveTimerDisplay").textContent = "00:00:00";
+      document.getElementById("btnStartCall").disabled = false;
+      const endBtn = document.getElementById("btnEndCall");
+      endBtn.disabled = true;
+      endBtn.textContent = "■ End Call";
+    }
+
+    function startAppCallTimer() {
+      callStartObj = new Date();
+      callEndObj = null;
+      callDurationStr = "";
+      document.getElementById("btnStartCall").disabled = true;
+      const endBtn = document.getElementById("btnEndCall");
+      endBtn.disabled = true;
+
+      callTimerInterval = setInterval(() => {
+        const diffSec = Math.floor((new Date() - callStartObj) / 1000);
+        const h = String(Math.floor(diffSec / 3600)).padStart(2, "0");
+        const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
+        const s = String(diffSec % 60).padStart(2, "0");
+        document.getElementById("liveTimerDisplay").textContent = `${h}:${m}:${s}`;
+
+        if (diffSec >= 9) {
+          endBtn.disabled = false;
+          endBtn.textContent = "■ End Call";
+        } else {
+          endBtn.textContent = `Wait ${9 - diffSec}s`;
+        }
+      }, 1000);
+    }
+
+    function endAppCallTimer() {
+      if (!callStartObj) return;
+      clearInterval(callTimerInterval);
+      callTimerInterval = null;
+      callEndObj = new Date();
+      const diffSec = Math.floor((callEndObj - callStartObj) / 1000);
+      const h = String(Math.floor(diffSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
+      const s = String(diffSec % 60).padStart(2, "0");
+      callDurationStr = `${h}:${m}:${s}`;
+      const endBtn = document.getElementById("btnEndCall");
+      endBtn.disabled = true;
+      endBtn.textContent = "Ended ✓";
+    }
+
     if (session && session.user_id) {
       initApp();
     }
@@ -547,6 +621,7 @@
 
     function doLogout() {
       if (notifTimer) { clearInterval(notifTimer); notifTimer = null; }
+      resetAppCallTimer();
       localStorage.removeItem("bssei_session");
       session = null;
       pendingNotifs = [];
@@ -675,11 +750,14 @@
       document.getElementById("mStatus").value = "";
       document.getElementById("modalErr").textContent = "";
       document.getElementById("mcrExtraFields").style.display = isMCR ? "block" : "none";
+      document.getElementById("callTimerBox").style.display = isMCR ? "block" : "none";
       document.getElementById("cat1Label").textContent = isMCR ? "Category 1 (Col M)" : "Status (Col F / D)";
+      resetAppCallTimer();
       document.getElementById("updateModal").style.display = "flex";
     }
 
     function closeModal() {
+      resetAppCallTimer();
       document.getElementById("updateModal").style.display = "none";
       activeRow = null;
     }
@@ -697,7 +775,10 @@
         cat1: document.getElementById("mCat1").value.trim(),
         cat2: document.getElementById("mCat2").value.trim(),
         cat3: document.getElementById("mCat3").value.trim(),
-        updated_status: document.getElementById("mStatus").value.trim()
+        updated_status: document.getElementById("mStatus").value.trim(),
+        call_start_time: callStartObj ? formatSheetTime(callStartObj) : "",
+        call_end_time: callEndObj ? formatSheetTime(callEndObj) : "",
+        duration_str: callDurationStr
       };
 
       btn.textContent = "Saving...";
